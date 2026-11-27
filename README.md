@@ -20,6 +20,10 @@ The final report is posted as a GitHub pull request comment and also sent to Sla
 
 This project demonstrates real-world DevOps, DevSecOps, FinOps, Platform Engineering, and AIOps practices using open-source and cloud-native tools.
 
+## Architecture
+
+![Terraform AI AIOps pipeline architecture](architucture/architecture.png)
+
 
 | Tool               | Purpose                            |
 | ------------------ | ---------------------------------- |
@@ -46,21 +50,13 @@ First lets start with the below
 
 
 
-````text
-Student / Developer
-        |
-        v
-Terraform Code
-        |
-        v
-terraform plan
-        |
-        v
-AI Review using Ollama
-        |
-        v
-Security + Cost + Best Practice Report
-````
+```mermaid
+flowchart TD
+    A[Student / Developer] --> B[Terraform Code]
+    B --> C[terraform plan]
+    C --> D[AI Review using Ollama]
+    D --> E[Security, Cost, and Best Practice Report]
+```
 
 
 
