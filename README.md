@@ -1,211 +1,2164 @@
-# 🚀 Terraform with AI — Intelligent Infrastructure Review
+# Terraform AI AIOps Pipeline: Automated Infrastructure Review, Security Scanning, Cost Analysis, and Slack Reporting
 
-![Terraform](https://img.shields.io/badge/Terraform-IaC-7B42BC?logo=terraform&logoColor=white) ![AWS](https://img.shields.io/badge/AWS-Cloud-FF9900?logo=amazonwebservices) ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-CI%2FCD-2088FF?logo=githubactions&logoColor=white) ![Ollama](https://img.shields.io/badge/Ollama-Local_AI-black) ![Python](https://img.shields.io/badge/Python-AI_Reviewer-3776AB?logo=python&logoColor=white)
+> Conversion note: All source stages, including sections marked SKIP, are retained. Credential values are replaced with placeholders. Commands are preserved as supplied; see verification notes at the end.
 
-> AI-powered infrastructure review, security scanning, cost estimation and controlled Terraform deployment on AWS.
 
-## 📖 Project Overview
+This project shows how AI reviews Terraform changes before deployment.
 
-Terraform with AI combines Infrastructure as Code (IaC), DevSecOps and local AI inference to review AWS infrastructure changes before deployment. GitHub Actions orchestrates Terraform planning, static analysis, security scanning and AI-generated recommendations using Ollama on an AWS EC2 self-hosted runner.
+Sources: Ollama supports OpenAI-compatible chat APIs, so we can use the OpenAI Python SDK with local Ollama. 
 
-The project separates infrastructure review from production deployment, helping engineers identify risks before applying changes.
+Terraform plans can be generated with terraform plan and converted using terraform show. 
 
-## 🏗️ Architecture
+GitHub Actions can install Terraform using hashicorp/setup-terraform
 
-![Terraform with AI Architecture](architucture/architecture.png)
 
-## ✨ Key Features
+This project is a production-style Terraform with AI AIOps automation platform designed to review infrastructure changes before deployment. It uses Terraform, GitHub Actions, a self-hosted EC2 runner, Ollama local AI, TFLint, Checkov, Infracost, Slack, and AWS S3 remote backend.
 
-- 🏗️ Terraform-based AWS infrastructure provisioning.
-- 🤖 Local AI infrastructure review using Ollama and Llama 3.2.
-- 🔍 TFLint static analysis and configuration warnings.
-- 🛡️ Checkov Infrastructure as Code security scanning.
-- 💰 Infracost cloud cost estimation when configured.
-- 🔄 Scheduled infrastructure drift detection.
-- 📦 S3 remote state configuration for development and production.
-- 🚦 Separate manually triggered production apply and destroy workflows.
-- 🔔 Slack notification integration.
-- ⚙️ GitHub Actions self-hosted runner on AWS EC2.
+The main goal of this project is to help DevOps teams safely review Terraform infrastructure changes before applying them to AWS. Whenever a developer creates a pull request, the GitHub Actions pipeline runs Terraform validation, Terraform plan, code quality checks, security scanning, cost estimation, and AI-based review. The AI reviews the Terraform plan and tool outputs, then generates a simple risk report with security findings, cost impact, best-practice issues, and recommendations.
 
-## 🛠️ Technology Stack
+The final report is posted as a GitHub pull request comment and also sent to Slack for team visibility. Production deployment is protected using manual approval through GitHub Environments. The project also supports drift detection to identify manual AWS changes made outside Terraform.
 
-| Technology            | Purpose                              |
-|-----------------------|--------------------------------------|
-| AWS                   | Cloud infrastructure and EC2 runner  |
-| Terraform             | Infrastructure as Code               |
-| GitHub Actions        | Workflow orchestration               |
-| Ollama / Llama 3.2 3B | Local AI inference                   |
-| Python                | AI review automation                 |
-| TFLint                | Terraform linting                    |
-| Checkov               | Security and compliance scanning     |
-| Infracost             | Cloud cost estimation                |
-| Amazon S3             | Remote Terraform state               |
-| Slack                 | Notifications                        |
-| Linux / systemd       | Runner and Ollama service management |
+This project demonstrates real-world DevOps, DevSecOps, FinOps, Platform Engineering, and AIOps practices using open-source and cloud-native tools.
 
-## 🔄 CI/CD Workflow
 
-1.  Developer pushes changes or opens a pull request.
-2.  GitHub Actions schedules a job on the self-hosted EC2 runner.
-3.  Terraform initializes the backend, validates configuration and generates a plan.
-4.  TFLint and Checkov analyze the configuration.
-5.  Infracost estimates costs if its API key is configured.
-6.  Ollama processes the supplied plan and scan results to generate an advisory review.
-7.  Slack integration delivers review notifications when configured.
-8.  Production deployment is initiated separately through the manual apply workflow.
+| Tool               | Purpose                            |
+| ------------------ | ---------------------------------- |
+| Terraform          | AWS infrastructure provisioning    |
+| GitHub Actions     | CI/CD automation                   |
+| Self-hosted Runner | Runs workflows on EC2              |
+| AWS S3 Backend     | Stores remote Terraform state      |
+| TFLint             | Terraform code quality checks      |
+| Checkov            | Security and compliance scanning   |
+| Infracost          | Cloud cost estimation              |
+| Ollama             | Local AI review engine             |
+| Python             | AI and Slack automation scripts    |
+| Slack Webhook      | Sends AIOps reports to DevOps team |
 
-## 📂 Repository Structure
 
-``` text
-Terraform-with-AI/
-├── .github/workflows/          # GitHub Actions workflows
-├── ai/                         # AI review automation
-├── architucture/
-│   └── architecture.png       # Architecture diagram
-├── envs/                       # Environment configuration
-├── .checkov.yml
-├── .tflint.hcl
-├── .gitignore
-├── .terraform.lock.hcl
-├── backend-dev.hcl
-├── backend-prod.hcl
-├── backend.tf
+
+## Phase 1 — Basic Terraform AI Review
+
+First lets start with the below
+
+
+---
+
+
+
+
+````text
+Student / Developer
+        |
+        v
+Terraform Code
+        |
+        v
+terraform plan
+        |
+        v
+AI Review using Ollama
+        |
+        v
+Security + Cost + Best Practice Report
+````
+
+
+
+
+````text
+terraform-ai-reviewer/
+├── provider.tf
+├── variables.tf
+├── terraform.tfvars
+├── main.tf
+├── outputs.tf
+├── ai/
+│   ├── ai_review.py
+│   └── slack_send.py
+└── .github/
+    └── workflows/
+        └── terraform-ai.yml
+````
+
+
+
+
+
+
+## Launch and configure EC2
+
+Launch Amazon Linux 2023, t2.xlarge [16GB RAM is needed mandatory] with 50GB Volume with IAM ROLE admin attached
+
+
+
+````bash
+sudo -s
+
+hostnamectl set-hostname tera-ai
+
+sudo -i
+
+mkdir terraform-ai-reviewer
+
+cd terraform-ai-reviewer
+
+sudo dnf update -y
+sudo dnf install -y git unzip python3 python3-pip
+
+
+sudo dnf install -y yum-utils
+sudo yum-config-manager --add-repo https://rpm.releases.hashicorp.com/AmazonLinux/hashicorp.repo
+sudo dnf install terraform -y
+terraform version
+````
+
+
+
+### Step 1: Install Ollama:
+
+Ollama is a free, open-source tool that allows you to run Large Language Models (LLMs)—like Llama, Mistral, Qwen, or DeepSeek—directly on your own computer
+
+Once a model is downloaded, it runs completely offline.
+
+The purpose of Ollama is to make running Large Language Models (LLMs) on your own hardware simple and accessible. It acts as a lightweight package manager and local server, allowing you to download and run open-source AI models (like Llama, Mistral, and DeepSeek) without relying on cloud services
+
+
+````bash
+curl -fsSL https://ollama.com/install.sh | sh
+
+sudo systemctl enable ollama
+sudo systemctl start ollama
+````
+
+
+
+### Step 2: Pull small model:
+
+
+````bash
+ollama pull llama3.2:3b
+````
+
+
+
+### Step 3: Test
+
+
+````bash
+ollama run llama3.2:3b
+````
+
+
+
+
+## Open another terminal and create Terraform files
+
+Open another Terminal
+
+
+---
+
+
+
+````bash
+sudo -i
+
+cd terraform-ai-reviewer
+
+vi provider.tf
+````
+
+
+
+````hcl
+terraform {
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 5.0"
+    }
+  }
+}
+
+provider "aws" {
+  region = var.aws_region
+}
+````
+
+
+
+---
+
+
+
+````bash
+vi terraform.tfvars
+````
+
+
+
+````hcl
+aws_region   = "ap-south-1"
+project_name = "terraform-ai-demo"
+environment  = "dev"
+
+# For demo risk, you can show 0.0.0.0/0 first.
+# Later fix it to YOUR_PUBLIC_IP/32.
+my_ip = "0.0.0.0/0"
+````
+
+
+
+---
+
+
+
+````bash
+vi variables.tf
+````
+
+
+
+````hcl
+variable "aws_region" {
+  description = "AWS region where resources will be created"
+  type        = string
+}
+
+variable "project_name" {
+  description = "Project name used for resource naming"
+  type        = string
+}
+
+variable "my_ip" {
+  description = "Allowed IP CIDR for SSH access"
+  type        = string
+}
+
+variable "environment" {
+  description = "Environment name"
+  type        = string
+}
+````
+
+
+
+---
+
+
+````bash
+vi main.tf
+````
+
+
+
+````hcl
+resource "aws_vpc" "main" {
+  cidr_block = "10.10.0.0/16"
+
+  tags = {
+    Name        = "${var.project_name}-vpc"
+    Environment = var.environment
+  }
+}
+
+resource "aws_subnet" "public" {
+  vpc_id                  = aws_vpc.main.id
+  cidr_block              = "10.10.1.0/24"
+  map_public_ip_on_launch = true
+
+  tags = {
+    Name        = "${var.project_name}-public-subnet"
+    Environment = var.environment
+  }
+}
+
+resource "aws_internet_gateway" "igw" {
+  vpc_id = aws_vpc.main.id
+
+  tags = {
+    Name        = "${var.project_name}-igw"
+    Environment = var.environment
+  }
+}
+
+resource "aws_route_table" "public_rt" {
+  vpc_id = aws_vpc.main.id
+
+  route {
+    cidr_block = "0.0.0.0/0"
+    gateway_id = aws_internet_gateway.igw.id
+  }
+
+  tags = {
+    Name        = "${var.project_name}-public-rt"
+    Environment = var.environment
+  }
+}
+
+resource "aws_route_table_association" "public_assoc" {
+  subnet_id      = aws_subnet.public.id
+  route_table_id = aws_route_table.public_rt.id
+}
+
+resource "aws_security_group" "web_sg" {
+  name        = "${var.project_name}-sg"
+  description = "Security group for Terraform AI demo"
+  vpc_id      = aws_vpc.main.id
+
+  ingress {
+    description = "SSH access"
+    from_port   = 22
+    to_port     = 22
+    protocol    = "tcp"
+    cidr_blocks = [var.my_ip]
+  }
+
+  ingress {
+    description = "HTTP public access"
+    from_port   = 80
+    to_port     = 80
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  egress {
+    description = "Allow all outbound traffic"
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = {
+    Name        = "${var.project_name}-sg"
+    Environment = var.environment
+  }
+}
+````
+
+
+---
+
+
+
+````bash
+vi outputs.tf
+````
+
+
+
+````hcl
+output "vpc_id" {
+  value = aws_vpc.main.id
+}
+
+output "security_group_id" {
+  value = aws_security_group.web_sg.id
+}
+````
+
+
+
+
+## Create GitHub repository
+
+Create a repo in git
+
+
+---
+
+Name: tera-with-AI
+
+
+### Step 4: GitHub Repository Variables
+
+GitHub Repo --> Settings --> Secrets and variables --> Actions --> Variables --> New repository variable
+
+
+````dotenv
+OLLAMA_MODEL = llama3.2:3b
+OLLAMA_BASE_URL = http://localhost:11434/v1
+PYTHON_BIN = python3
+````
+
+
+
+### Step 5: GitHub Repository Secrets
+
+GitHub Repo --> Settings --> Secrets and variables --> Actions --> Secrets --> New repository secret
+
+
+````dotenv
+SLACK_WEBHOOK_URL = YOUR_SLACK_WEBHOOK_URL
+````
+
+
+
+
+### Step 6: Final GitHub Actions Workflow
+
+
+ON EC2 instance
+
+
+````bash
+mkdir -p .github/workflows/
+
+vi .github/workflows/terraform-ai.yml
+````
+
+
+
+````yaml
+name: Terraform AI Review
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  terraform-ai-review:
+    runs-on: [self-hosted, linux, x64]
+
+    env:
+      OLLAMA_MODEL: ${{ vars.OLLAMA_MODEL }}
+      OLLAMA_BASE_URL: ${{ vars.OLLAMA_BASE_URL }}
+      PYTHON_BIN: ${{ vars.PYTHON_BIN }}
+
+      # Only needed if you are NOT using EC2 IAM role
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Check Tools
+        run: |
+          terraform version
+          $PYTHON_BIN --version
+          curl -s http://localhost:11434/api/tags
+
+      - name: Install Python Dependencies
+        run: |
+          $PYTHON_BIN -m pip install --user openai requests
+
+      - name: Terraform Init
+        run: terraform init
+
+      - name: Terraform Format Check
+        run: terraform fmt -check
+
+      - name: Terraform Validate
+        run: terraform validate
+
+      - name: Terraform Plan Using tfvars
+        run: terraform plan -var-file="terraform.tfvars" -out=tfplan
+
+      - name: Convert Plan to Text
+        run: terraform show -no-color tfplan > tfplan.txt
+
+      - name: Run AI Review
+        run: $PYTHON_BIN ai/ai_review.py > ai-report.txt
+
+      - name: Show AI Report
+        run: cat ai-report.txt
+
+      - name: Send Slack Report
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: $PYTHON_BIN ai/slack_send.py
+````
+
+
+
+
+
+### Step 7: Create AI Review Script
+
+
+
+````bash
+mkdir ai
+
+vi ai/ai_review.py
+````
+
+
+
+````python
+from openai import OpenAI
+import os
+import sys
+
+OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434/v1")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.2:3b")
+
+if not os.path.exists("tfplan.txt"):
+    print("ERROR: tfplan.txt not found.")
+    sys.exit(1)
+
+client = OpenAI(
+    base_url=OLLAMA_BASE_URL,
+    api_key="ollama"
+)
+
+with open("tfplan.txt", "r") as file:
+    terraform_plan = file.read()
+
+prompt = f"""
+You are a senior Terraform, AWS, DevOps, and AIOps expert.
+
+Review this Terraform plan.
+
+Give output in this format:
+
+1. Summary of infrastructure
+2. Resources that will be created
+3. Security risks
+4. Cost risks
+5. Best-practice issues
+6. Recommended fixes
+7. Beginner-friendly explanation
+
+Terraform Plan:
+{terraform_plan}
+"""
+
+response = client.chat.completions.create(
+    model=OLLAMA_MODEL,
+    messages=[
+        {
+            "role": "system",
+            "content": "You are an expert Terraform infrastructure reviewer."
+        },
+        {
+            "role": "user",
+            "content": prompt
+        }
+    ]
+)
+
+print(response.choices[0].message.content)
+````
+
+
+
+
+
+
+### Step 8: Install Python package:
+
+
+
+````bash
+dnf install python3-pip -y
+
+pip3 install openai
+````
+
+
+
+
+````bash
+vi ai/slack_send.py
+````
+
+
+
+````python
+import os
+import sys
+import requests
+
+webhook = os.getenv("SLACK_WEBHOOK_URL")
+
+if not webhook:
+    print("ERROR: SLACK_WEBHOOK_URL is missing.")
+    sys.exit(1)
+
+if not os.path.exists("ai-report.txt"):
+    print("ERROR: ai-report.txt not found.")
+    sys.exit(1)
+
+with open("ai-report.txt", "r") as file:
+    report = file.read()
+
+payload = {
+    "text": f"*Terraform AI Review Report*\n```{report[:3500]}```"
+}
+
+response = requests.post(webhook, json=payload)
+
+if response.status_code != 200:
+    print(f"Slack notification failed: {response.status_code} {response.text}")
+    sys.exit(1)
+
+print("Slack notification sent successfully.")
+````
+
+
+
+
+### Step 9: Install
+
+
+
+````bash
+pip3 install requests
+
+vi .gitignore
+````
+
+
+
+````gitignore
+.terraform/
+*.tfstate
+*.tfstate.*
+tfplan
+tfplan.txt
+ai-report.txt
+.env
+````
+
+
+
+````bash
+yum install -y tree
+````
+
+
+
+````text
+.
+├── ai
+│   ├── ai_review.py
+│   └── slack_send.py
 ├── main.tf
 ├── outputs.tf
 ├── provider.tf
 ├── terraform.tfvars
 └── variables.tf
-```
+````
 
-## ☁️ AWS Infrastructure
 
-The Terraform configuration models AWS networking resources, including a VPC, subnet and security group. Review the actual Terraform plan for the complete resource inventory, network rules and environment-specific settings.
 
-## ⚙️ Getting Started
+Open a new Terminal 
 
-### Prerequisites
+dont do sudo
 
-- AWS account with appropriate IAM permissions
-- Linux EC2 instance with a configured GitHub Actions self-hosted runner
-- Terraform, AWS CLI, Git, Python, TFLint and Checkov
-- Ollama installed locally
-- Existing S3 state bucket with the correct environment state key
-- Optional Infracost API key and Slack incoming webhook
+Be in ec2-user
 
-### Clone the repository
 
-``` bash
-git clone https://github.com/abhisheksaste31-source/Terraform-with-AI.git
-cd Terraform-with-AI
-```
 
-### Install and start Ollama
+### Step 10: Use self-hosted runner because Ollama runs on your EC2 server.
 
-``` bash
-curl -fsSL https://ollama.com/install.sh | sh
-sudo systemctl enable --now ollama
-ollama pull llama3.2:3b
-ollama run llama3.2:3b
-```
 
-### Start the configured GitHub runner
+On the same machine run below commands, Go to GitHub repo --> settings --> Actions --> runners --> New selfhosted runner --> Linux
 
-Run from the existing runner directory. Install the service only if it has not already been installed.
 
-``` bash
-cd ~/actions-runner
-sudo ./svc.sh install ec2-user
-sudo ./svc.sh start
-sudo ./svc.sh status
-```
+````text
+[ec2-user@ip-172-31-17-173 actions-runner]$ history
 
-### Configure GitHub Actions secrets
+    3  mkdir actions-runner && cd actions-runner
+    4  curl -o actions-runner-linux-x64-2.336.0.tar.gz -L https://github.com/actions/runner/releases/download/v2.336.0/actions-runner-linux-x64-2.336.0.tar.gz
+    5  sudo yum install perl-Digest-SHA -y
+    6  echo "048024cd2c848eb6f14d5646d56c13a4def2ae7ee3ad12122bee960c56f3d271  actions-runner-linux-x64-2.334.0.tar.gz" | shasum -a 256 -c
+    7  tar xzf ./actions-runner-linux-x64-2.334.0.tar.gz
+    8  sudo dnf makecache --refresh
+    9  sudo dnf -y install lld
+   10  sudo yum install libicu -y
+   11  ./config.sh --url https://github.com/ReyazShaik/terraformwithai --token YOUR_RUNNER_TOKEN
+   12. ./run.sh
+````
 
-Navigate to **Settings → Secrets and variables → Actions**.
 
-| Secret              | Purpose                     |
-|---------------------|-----------------------------|
-| `INFRACOST_API_KEY` | Enable Infracost analysis   |
-| `SLACK_WEBHOOK_URL` | Deliver Slack notifications |
 
-Configure AWS authentication using an appropriately scoped IAM role or the authentication mechanism required by the workflow. Never commit credentials, webhooks or state files.
 
-### Initialize and review Terraform
 
-Review the backend configuration before initialization. Use the existing bucket and state key for the intended environment.
+### Step 11: Test on Self-Hosted Runner
 
-``` bash
-terraform init -input=false -backend-config=backend-dev.hcl
-terraform fmt -check -recursive
+
+
+````bash
+terraform init
+terraform fmt
 terraform validate
-terraform plan -var-file=terraform.tfvars -out=tfplan
-```
+terraform plan -var-file="terraform.tfvars" -out=tfplan
+terraform show -no-color tfplan > tfplan.txt
+python3 ai/ai_review.py > ai-report.txt
+cat ai-report.txt
+export SLACK_WEBHOOK_URL="YOUR_SLACK_WEBHOOK_URL"
+python3 ai/slack_send.py
+````
 
-### Run security checks
 
-``` bash
-tflint --init
-tflint
-checkov -d .
-```
 
-## 🤖 AI-Powered Infrastructure Review
 
-Ollama runs locally on the EC2 instance and generates natural-language observations from Terraform plans and tool outputs. The review helps engineers interpret infrastructure changes, warnings, security findings and improvement opportunities.
+### Step 12: Create a PAT in GitHub
 
-AI output is advisory: scan exit codes and deterministic policy checks should govern deployment decisions. A Terraform plan does not create resources, and computed values marked known after apply are normal.
 
-## 🔄 Infrastructure Drift Detection
 
-The drift detection workflow is intended to identify differences between Terraform-managed infrastructure and the actual AWS environment. It can be scheduled or manually triggered.
+````text
+YOUR_GITHUB_PAT
+````
 
-``` yaml
+
+
+Go to before tab where we are working on terraform
+
+
+````bash
+git init
+
+git remote add origin https://github.com/ReyazShaik/tera-with-AI-730.git
+
+git add .
+
+git config --global user.email "reyaz@gmail.com"
+git config --global user.name "reyaz"
+
+
+git commit -m "TF with AI review" .
+
+
+git branch -m main  [Rename present master branch to main, so that i can push to GitHub on main branch]
+
+git config --global credential.helper cache 
+
+git push -u origin main
+````
+
+
+See the GitHub Actions workflow in running , after that SLACK alerts
+
+
+---
+
+
+
+## Phase 2 — Production-style AIOps project
+
+PHASE 2 - Make it Production style AIOPS Project
+
+
+---
+
+
+1. S3 remote backend + state locking
+2. dev/prod tfvars files
+3. TFLint
+4. Checkov
+5. Infracost optional
+6. AI review with richer report
+7. Slack notification
+8. PR comment
+9. Manual production apply
+10. Drift detection
+
+
+
+
+
+
+````text
+terraform-ai-reviewer/
+├── backend.tf
+├── backend-dev.hcl
+├── backend-prod.hcl
+├── provider.tf
+├── variables.tf
+├── main.tf
+├── outputs.tf
+├── infracost.yml
+├── .tflint.hcl
+├── .gitignore
+│
+├── envs/
+│   ├── dev.tfvars
+│   └── prod.tfvars
+│
+├── ai/
+│   ├── ai_review.py
+│   └── slack_send.py
+│
+└── .github/
+    └── workflows/
+        ├── terraform-pr-review.yml
+        ├── terraform-prod-apply.yml
+        ├── terraform-drift-detection.yml
+        └── terraform-destroy.yml
+````
+
+
+
+
+
+### Step 13: .hcl files
+
+.hcl files are usually configuration files that Terraform reads only when you explicitly provide them.
+Terraform does not automatically treat this file as infrastructure code.
+
+
+### Step 14: .tf files
+
+
+Terraform automatically reads all .tf files in the current directory.
+All .tf files in one folder are combined into one Terraform configuration.
+
+
+
+### Step 15: Now create the backend bucket with versioning
+
+reyaz-terraform-state-prod-0670 / private bucket with version enabled
+
+
+
+````bash
+cd terraform-ai-reviewer
+
+git checkout -b production-enhancements
+````
+
+
+
+
+Create backend.tf
+
+
+````bash
+vi backend.tf
+````
+
+
+
+````hcl
+terraform {
+  required_version = ">= 1.5.0, < 2.0.0"
+
+  backend "s3" {}
+}
+````
+
+
+
+---
+
+Create backend-dev.hcl
+
+Replace bucketname below
+
+
+````bash
+vi backend-dev.hcl
+````
+
+
+
+````hcl
+bucket       = "reyaz-terraform-state-prod-0670"
+key          = "terraform-aiops/dev/terraform.tfstate"
+region       = "ap-south-1"
+encrypt      = true
+use_lockfile = true
+````
+
+
+
+---
+
+
+Create backend-prod.hcl
+
+Replace bucketname below
+
+
+````bash
+vi backend-prod.hcl
+````
+
+
+
+````hcl
+bucket       = "reyaz-terraform-state-prod-0670"
+key          = "terraform-aiops/prod/terraform.tfstate"
+region       = "ap-south-1"
+encrypt      = true
+use_lockfile = true
+````
+
+
+
+
+### Step 16: Move Terraform values to tfvars
+
+
+
+````bash
+mkdir -p envs
+
+vi envs/dev.tfvars
+````
+
+
+
+````hcl
+aws_region   = "ap-south-1"
+project_name = "terraform-ai-dev"
+environment  = "dev"
+# For demo, you can intentionally keep this risky
+# so AI, Checkov, and students can detect it.
+my_ip = "0.0.0.0/0"
+````
+
+
+
+
+````bash
+vi envs/prod.tfvars
+````
+
+
+
+````hcl
+aws_region   = "ap-south-1"
+project_name = "terraform-ai-prod"
+environment  = "prod"
+
+# Replace with your real public IP.
+my_ip = "32.56.78.90/32"
+````
+
+
+
+
+### Step 17: Update Terraform variable files
+
+
+
+````bash
+vi variables.tf
+````
+
+
+
+````hcl
+variable "aws_region" {
+  description = "AWS region where resources will be created"
+  type        = string
+}
+
+variable "project_name" {
+  description = "Project name used for resource naming"
+  type        = string
+}
+
+variable "environment" {
+  description = "Environment name such as dev or prod"
+  type        = string
+}
+
+variable "my_ip" {
+  description = "Allowed CIDR for SSH access"
+  type        = string
+}
+````
+
+
+
+---
+
+
+
+````bash
+vi provider.tf
+````
+
+
+
+````hcl
+terraform {
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 5.0"
+    }
+  }
+}
+
+provider "aws" {
+  region = var.aws_region
+}
+````
+
+
+
+
+---
+
+
+
+### Step 18: Test Terraform backend locally on runner
+
+
+If you already had local state and Terraform asks to migrate, use:-migrate-state
+
+
+````bash
+terraform init -backend-config=backend-prod.hcl -migrate-state
+
+terraform fmt
+terraform validate
+terraform plan -var-file="envs/prod.tfvars" -out=tfplan
+terraform show -no-color tfplan > tfplan.txt
+````
+
+
+
+
+
+### Step 19: Add TFLint
+
+
+TFLint (Terraform Linter) is a static analysis tool for Terraform that checks your Terraform code for:
+
+Syntax issues
+Best practice violations
+Cloud provider-specific mistakes
+Unused variables
+Deprecated resources
+Security and compliance issues (with plugins)
+
+
+````bash
+vi .tflint.hcl
+````
+
+
+
+````hcl
+plugin "aws" {
+  enabled = true
+  version = "0.35.0"
+  source  = "github.com/terraform-linters/tflint-ruleset-aws"
+}
+````
+
+
+
+### Step 20: Upgrade AI review script
+
+
+
+````bash
+vi ai/ai_review.py
+````
+
+
+
+````python
+from openai import OpenAI
+import os
+import sys
+
+OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434/v1")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.2:3b")
+TF_ENV = os.getenv("TF_ENV", "prod")
+GITHUB_REPOSITORY = os.getenv("GITHUB_REPOSITORY", "local")
+GITHUB_REF_NAME = os.getenv("GITHUB_REF_NAME", "local")
+GITHUB_ACTOR = os.getenv("GITHUB_ACTOR", "local")
+
+
+def read_file(path, max_chars=60000):
+    if not os.path.exists(path):
+        return f"{path} not found."
+    with open(path, "r", errors="ignore") as file:
+        return file.read()[:max_chars]
+
+
+terraform_plan = read_file("tfplan.txt")
+tflint_report = read_file("tflint.txt")
+checkov_report = read_file("checkov.txt")
+infracost_report = read_file("infracost.txt")
+
+client = OpenAI(
+    base_url=OLLAMA_BASE_URL,
+    api_key="ollama"
+)
+
+prompt = f"""
+You are a senior Terraform, AWS, DevSecOps, FinOps, and AIOps reviewer.
+
+Review the Terraform plan and tool outputs.
+
+Project Context:
+- Environment: {TF_ENV}
+- Repository: {GITHUB_REPOSITORY}
+- Branch: {GITHUB_REF_NAME}
+- Triggered by: {GITHUB_ACTOR}
+
+Return output in this exact format:
+
+Risk Score: Low / Medium / High / Critical
+
+Summary:
+- Explain what infrastructure changes are planned.
+
+Resources:
+- List important resources that will be created, changed, or destroyed.
+
+Security Findings:
+- Finding:
+  Risk:
+  Recommendation:
+
+Cost Findings:
+- Finding:
+  Risk:
+  Recommendation:
+
+Compliance / Best Practice Findings:
+- Finding:
+  Risk:
+  Recommendation:
+
+Production Approval Recommendation:
+Approved / Not Approved
+
+Beginner-Friendly Explanation:
+- Explain this in simple DevOps language for students.
+
+Terraform Plan:
+{terraform_plan}
+
+TFLint Output:
+{tflint_report}
+
+Checkov Output:
+{checkov_report}
+
+Infracost Output:
+{infracost_report}
+"""
+
+response = client.chat.completions.create(
+    model=OLLAMA_MODEL,
+    messages=[
+        {
+            "role": "system",
+            "content": "You are an expert Terraform, AWS, DevSecOps, FinOps, and AIOps reviewer."
+        },
+        {
+            "role": "user",
+            "content": prompt
+        }
+    ]
+)
+
+print(response.choices[0].message.content)
+````
+
+
+
+
+### Step 21: Upgrade Slack script
+
+
+Slack Incoming Webhooks accept a JSON payload sent to a unique webhook URL, which is why this script sends the AI report as JSON to Slack.
+
+
+````bash
+vi ai/slack_send.py
+````
+
+
+
+````python
+import os
+import sys
+import requests
+
+webhook = os.getenv("SLACK_WEBHOOK_URL")
+tf_env = os.getenv("TF_ENV", "unknown")
+repo = os.getenv("GITHUB_REPOSITORY", "local")
+branch = os.getenv("GITHUB_REF_NAME", "local")
+actor = os.getenv("GITHUB_ACTOR", "local")
+run_id = os.getenv("GITHUB_RUN_ID", "")
+
+if not webhook:
+    print("ERROR: SLACK_WEBHOOK_URL is missing.")
+    sys.exit(1)
+
+if not os.path.exists("ai-report.txt"):
+    print("ERROR: ai-report.txt not found.")
+    sys.exit(1)
+
+with open("ai-report.txt", "r", errors="ignore") as file:
+    report = file.read()
+
+run_url = ""
+if repo != "local" and run_id:
+    run_url = f"https://github.com/{repo}/actions/runs/{run_id}"
+
+message = f"""
+*Terraform AI Review Report*
+
+*Environment:* {tf_env}
+*Repository:* {repo}
+*Branch:* {branch}
+*Triggered by:* {actor}
+*Run:* {run_url}
+
+```{report[:3500]}```
+"""
+
+payload = {
+    "text": message
+}
+
+response = requests.post(webhook, json=payload)
+
+if response.status_code != 200:
+    print(f"Slack notification failed: {response.status_code} {response.text}")
+    sys.exit(1)
+
+print("Slack notification sent successfully.")
+````
+
+
+
+
+### Step 22: Add GitHub variables and secrets
+
+GitHub repo --> Settings --> Secrets and variables --> Actions --> Variables --> New  repository variables
+
+
+````dotenv
+TF_ENV = prod
+OLLAMA_MODEL = llama3.2:3b
+OLLAMA_BASE_URL = http://localhost:11434/v1
+PYTHON_BIN = python3
+````
+
+
+
+### Step 23: Create PR review workflow
+
+
+Checkov scans infrastructure-as-code such as Terraform for misconfigurations, and Infracost can be used in CI to show Terraform cost estimates in pull requests.
+
+
+
+````bash
+vi .github/workflows/terraform-pr-review.yml
+````
+
+
+
+````yaml
+name: Terraform PR AI Review
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  terraform-review:
+    runs-on: [self-hosted, linux, x64]
+
+    env:
+      TF_ENV: ${{ vars.TF_ENV }}
+      TFVARS_FILE: envs/${{ vars.TF_ENV }}.tfvars
+      BACKEND_CONFIG: backend-${{ vars.TF_ENV }}.hcl
+      OLLAMA_MODEL: ${{ vars.OLLAMA_MODEL }}
+      OLLAMA_BASE_URL: ${{ vars.OLLAMA_BASE_URL }}
+      PYTHON_BIN: ${{ vars.PYTHON_BIN }}
+      INFRACOST_API_KEY: ${{ secrets.INFRACOST_API_KEY }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Check required tools
+        run: |
+          terraform version
+          $PYTHON_BIN --version
+          curl -s http://localhost:11434/api/tags
+
+      - name: Install Python dependencies
+        run: |
+          $PYTHON_BIN -m pip install --user openai requests checkov
+
+      - name: Terraform Init
+        run: terraform init -input=false -backend-config=$BACKEND_CONFIG
+
+      - name: Terraform fmt check
+        run: terraform fmt -check -recursive
+
+      - name: Terraform validate
+        run: terraform validate
+
+      - name: Setup TFLint
+        uses: terraform-linters/setup-tflint@v4
+
+      - name: TFLint init
+        run: tflint --init
+
+      - name: Run TFLint
+        shell: bash
+        run: |
+          set +e
+          tflint --format compact | tee tflint.txt
+          echo ${PIPESTATUS[0]} > tflint_exit_code.txt
+          exit 0
+
+      - name: Run Checkov
+        shell: bash
+        run: |
+          set +e
+          checkov -d . --framework terraform --var-file $TFVARS_FILE --quiet | tee checkov.txt
+          echo ${PIPESTATUS[0]} > checkov_exit_code.txt
+          exit 0
+
+      - name: Terraform Plan
+        run: terraform plan -input=false -var-file=$TFVARS_FILE -out=tfplan
+
+      - name: Convert Terraform plan to text
+        run: terraform show -no-color tfplan > tfplan.txt
+
+      - name: Setup Infracost
+        if: env.INFRACOST_API_KEY != ''
+        uses: infracost/actions/setup@v3
+        with:
+          api-key: ${{ secrets.INFRACOST_API_KEY }}
+
+      - name: Run Infracost
+        if: env.INFRACOST_API_KEY != ''
+        run: |
+          infracost breakdown \
+            --path . \
+            --terraform-var-file $TFVARS_FILE \
+            --format table > infracost.txt
+
+      - name: Skip Infracost if no API key
+        if: env.INFRACOST_API_KEY == ''
+        run: echo "Infracost skipped because INFRACOST_API_KEY is not configured." > infracost.txt
+
+      - name: Run AI review
+        run: $PYTHON_BIN ai/ai_review.py > ai-report.txt
+
+      - name: Show AI report
+        run: cat ai-report.txt
+
+      - name: Send Slack report
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: $PYTHON_BIN ai/slack_send.py
+
+      - name: Comment AI report on PR
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const report = fs.readFileSync('ai-report.txt', 'utf8');
+            const body = `## Terraform AI Review\n\n\`\`\`\n${report.substring(0, 6000)}\n\`\`\``;
+
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: body
+            });
+
+      - name: Fail if TFLint found issues
+        shell: bash
+        run: |
+          code=$(cat tflint_exit_code.txt)
+          if [ "$code" != "0" ]; then
+            echo "TFLint found issues. Failing pipeline."
+            exit 1
+          fi
+
+      - name: Fail if Checkov found issues
+        shell: bash
+        run: |
+          code=$(cat checkov_exit_code.txt)
+          if [ "$code" != "0" ]; then
+            echo "Checkov found security/compliance issues. Failing pipeline."
+            exit 1
+          fi
+````
+
+
+
+
+### Step 24: Create manual production approval
+
+
+GitHub environments can require reviewers before a deployment job continues, which is useful for production Terraform apply.
+
+GitHub repo --> Settings --> Environments --> New environment --> production [Enable: Required reviewers --> Add yourself --> Save Protection Rules]
+
+
+### Step 25: Create production apply workflow
+
+
+
+````bash
+vi .github/workflows/terraform-prod-apply.yml
+````
+
+
+
+````yaml
+name: Terraform Production Apply
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  terraform-prod-apply:
+    runs-on: [self-hosted, linux, x64]
+
+    environment:
+      name: production
+
+    env:
+      TF_ENV: prod
+      TFVARS_FILE: envs/prod.tfvars
+      BACKEND_CONFIG: backend-prod.hcl
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Check tools
+        run: |
+          terraform version
+          aws sts get-caller-identity
+
+      - name: Terraform init
+        run: terraform init -backend-config=$BACKEND_CONFIG
+
+      - name: Terraform fmt check
+        run: terraform fmt -check -recursive
+
+      - name: Terraform validate
+        run: terraform validate
+
+      - name: Terraform plan production
+        run: terraform plan -var-file=$TFVARS_FILE -out=tfplan
+
+      - name: Show production plan
+        run: terraform show -no-color tfplan
+
+      - name: Terraform apply approved plan
+        run: terraform apply -auto-approve tfplan
+````
+
+
+
+
+
+We have changed the backend to S3 and used tfvars, we need to change few things
+
+
+````bash
+vi .github/workflows/terraform-prod-apply.yml
+````
+
+
+replace 
+
+
+````yaml
+run: terraform init -input=false -reconfigure -backend-config=$BACKEND_CONFIG
+````
+
+
+
+
+````bash
+git status
+git add .
+git commit -m "fix terraform backend config for github actions"
+git push origin production-enhancements
+````
+
+
+
+[Disable the First Workflow]
+
+Go to GitHub and Click --> compare and pull request --> Create Pull Request .. when you do this automatically PR review workflow will start
+
+
+
+### Step 26: Now as new Pipeline is running disable the old pipeline or remove it
+
+
+first pipeline was just to review now we have added many features for new pipeline, so old pipeline can be removed
+
+Go to main branch -> GitHub actions --> Click on Terraform AI review --> right side ... dots --> disable workflow
+
+
+
+
+See the PR Now, and see the comments and Open Workflow and see running
+
+And see SLACK ALERTS
+
+keep simple main.tf, because the old one contains lots of NO best practise code thats the reason checkov finding issues and not proceeding futher. In the GitHub workflow open Run Checkov and you see failed messages
+
+
+````bash
+vi main.tf
+````
+
+
+
+````hcl
+resource "aws_vpc" "main" {
+  cidr_block           = "10.10.0.0/16"
+  enable_dns_support   = true
+  enable_dns_hostnames = true
+
+  tags = {
+    Name        = "${var.project_name}-vpc"
+    Environment = var.environment
+  }
+}
+
+resource "aws_default_security_group" "default" {
+  vpc_id = aws_vpc.main.id
+
+  tags = {
+    Name        = "${var.project_name}-default-sg"
+    Environment = var.environment
+  }
+}
+
+resource "aws_subnet" "app_subnet" {
+  vpc_id     = aws_vpc.main.id
+  cidr_block = "10.10.1.0/24"
+
+  map_public_ip_on_launch = false
+
+  tags = {
+    Name        = "${var.project_name}-subnet"
+    Environment = var.environment
+  }
+}
+
+resource "aws_internet_gateway" "igw" {
+  vpc_id = aws_vpc.main.id
+
+  tags = {
+    Name        = "${var.project_name}-igw"
+    Environment = var.environment
+  }
+}
+
+resource "aws_route_table" "app_rt" {
+  vpc_id = aws_vpc.main.id
+
+  route {
+    cidr_block = "0.0.0.0/0"
+    gateway_id = aws_internet_gateway.igw.id
+  }
+
+  tags = {
+    Name        = "${var.project_name}-rt"
+    Environment = var.environment
+  }
+}
+
+resource "aws_route_table_association" "app_assoc" {
+  subnet_id      = aws_subnet.app_subnet.id
+  route_table_id = aws_route_table.app_rt.id
+}
+
+resource "aws_security_group" "web_sg" {
+  name        = "${var.project_name}-sg"
+  description = "Security group for Terraform AI demo"
+  vpc_id      = aws_vpc.main.id
+
+  ingress {
+    description = "SSH from trusted IP only"
+    from_port   = 22
+    to_port     = 22
+    protocol    = "tcp"
+    cidr_blocks = [var.my_ip]
+  }
+
+  ingress {
+    description = "HTTP from trusted IP only"
+    from_port   = 80
+    to_port     = 80
+    protocol    = "tcp"
+    cidr_blocks = [var.my_ip]
+  }
+
+  egress {
+    description = "Allow HTTPS outbound only"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = {
+    Name        = "${var.project_name}-sg"
+    Environment = var.environment
+  }
+}
+
+resource "aws_network_interface" "web_eni" {
+  subnet_id       = aws_subnet.app_subnet.id
+  security_groups = [aws_security_group.web_sg.id]
+
+  tags = {
+    Name        = "${var.project_name}-eni"
+    Environment = var.environment
+  }
+}
+````
+
+
+
+update 
+
+
+````bash
+vi outputs.tf
+````
+
+
+
+````hcl
+output "vpc_id" {
+  value = aws_vpc.main.id
+}
+
+output "subnet_id" {
+  value = aws_subnet.app_subnet.id
+}
+
+output "security_group_id" {
+  value = aws_security_group.web_sg.id
+}
+
+output "network_interface_id" {
+  value = aws_network_interface.web_eni.id
+}
+````
+
+
+
+
+````bash
+cat > .checkov.yml <<'EOF'
+skip-check:
+  - CKV2_AWS_11
+EOF
+````
+
+
+
+
+Why we skip this?
+
+CKV2_AWS_11 asks for VPC Flow Logs.
+For real production, VPC Flow Logs are recommended.
+For our demo, we skip this to keep the project simple.
+
+
+
+````bash
+git status
+git add .
+git commit -m "fix terraform bfor github actions"
+git push origin production-enhancements
+````
+
+
+
+
+See Workflow should run successfully and in PR comment should be written and Slack alert should come
+
+Go to Pull Request and merge it manually --> again it will run the review before merging to Main branch
+
+
+If it is taking long time --> cancel the workflow
+
+IMP: Open Pull Request and Merge to Main [DO THIS]
+
+
+
+### Step 27: In GitHub
+
+
+
+
+
+### Step 28: If you get ERROR on AWSCLI --> some ModuleNotFoundError: No module named 'distro' error, follow the steps
+
+Best Fix: Install AWS CLI v2 on Self-Hosted Runner
+
+aws  --> enter --> it gives error
+
+
+````bash
+cd /tmp
+
+sudo dnf install -y unzip curl
+
+curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
+
+unzip -o awscliv2.zip
+
+sudo ./aws/install --update
+
+/usr/local/bin/aws --version
+
+which aws
+aws --version
+
+
+type -a aws
+````
+
+
+
+### Step 29: Fix by removing the old AWS CLI v1 package:
+
+
+````bash
+sudo dnf remove -y awscli
+
+sudo dnf install -y python3-distro
+
+hash -r [clear the bash cache]
+````
+
+
+
+### Step 30: Test again
+
+
+````bash
+which aws
+type -a aws
+aws --version
+aws sts get-caller-identity
+````
+
+
+Restart GitHub runner to take the latest path
+
+
+````bash
+sudo systemctl restart actions.runner*
+````
+
+
+
+GitHub repo --> Actions --> Terraform Production Apply --> Run workflow
+
+It will pause for approval because of the production environment.
+
+Click on Review Deployments --> select production and Apply
+
+
+
+See now VPC has been created in AWS
+
+
+
+### Step 31: Create drift detection workflow
+
+
+Terraform plan -detailed-exitcode gives more detailed results, commonly used in CI logic: 0 means no changes, 1 means error, and 2 means changes are present.
+
+
+````bash
+cd
+
+cd terraform-ai-reviewer/
+````
+
+
+Note: change the time below based on UTC
+
+
+````bash
+vi .github/workflows/terraform-drift-detection.yml
+````
+
+
+
+````yaml
+name: Terraform Drift Detection
+
 on:
   schedule:
     - cron: "30 3 * * *"
   workflow_dispatch:
-```
 
-This example runs daily at 03:30 UTC (09:00 IST). Scheduled workflows must be present on the default branch. Ensure drift detection uses the same remote state as the deployed environment.
+permissions:
+  contents: read
 
-## 🚦 Production Deployment
+jobs:
+  drift-detection:
+    runs-on: [self-hosted, linux, x64]
 
-| Workflow                   | Purpose                                    |
-|----------------------------|--------------------------------------------|
-| Terraform AI Review        | Plan and AI-assisted infrastructure review |
-| Terraform PR AI Review     | Pull request review                        |
-| Terraform Production Apply | Manually initiated production deployment   |
-| Terraform Destroy          | Separate infrastructure removal workflow   |
-| Terraform Drift Detection  | Scheduled or manual drift checks           |
+    env:
+      TF_ENV: prod
+      TFVARS_FILE: envs/prod.tfvars
+      BACKEND_CONFIG: backend-prod.hcl
+      OLLAMA_MODEL: ${{ vars.OLLAMA_MODEL }}
+      OLLAMA_BASE_URL: ${{ vars.OLLAMA_BASE_URL }}
+      PYTHON_BIN: ${{ vars.PYTHON_BIN }}
 
-Review the plan before initiating production apply. Configure GitHub environment protection and required reviewers where supported; a manual trigger alone is not an approval gate. Destroy operations require particular care.
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
 
-## 🔐 Security Best Practices
+      - name: Install Python dependencies
+        run: |
+          $PYTHON_BIN -m pip install --user openai requests
 
-- Restrict SSH access to trusted networks.
-- Apply least-privilege IAM permissions.
-- Enable S3 state encryption, versioning and compatible state locking.
-- Keep secrets and sensitive plan artifacts out of public repositories.
-- Avoid running untrusted pull request code on persistent self-hosted runners.
-- Treat AI recommendations as advisory, not automatic authorization.
+      - name: Terraform init
+        run: terraform init -backend-config=$BACKEND_CONFIG
 
-## 📈 Future Enhancements
+      - name: Terraform drift plan
+        shell: bash
+        run: |
+          set +e
+          terraform plan -var-file=$TFVARS_FILE -detailed-exitcode -out=tfplan
+          code=$?
+          echo $code > drift_exit_code.txt
 
-- Structured JSON-based AI review and deterministic risk classification.
-- Policy-as-Code deployment gates.
-- Automated pull request review comments.
-- Improved cost thresholds and drift reporting.
-- Multi-environment and reusable Terraform module support.
+          if [ "$code" = "1" ]; then
+            echo "Terraform plan failed."
+            exit 1
+          fi
 
-## 👨‍💻 Author
+          if [ "$code" = "0" ]; then
+            echo "No drift detected." > tfplan.txt
+          fi
 
-**Abhishek Saste**
+          if [ "$code" = "2" ]; then
+            terraform show -no-color tfplan > tfplan.txt
+          fi
 
-Cloud & DevOps \| AWS \| Terraform \| DevSecOps \| AI Automation
+          exit 0
 
-- GitHub: [abhisheksaste31-source](https://github.com/abhisheksaste31-source)
-- Project: [Terraform-with-AI](https://github.com/abhisheksaste31-source/Terraform-with-AI)
+      - name: Run AI drift review
+        run: $PYTHON_BIN ai/ai_review.py > ai-report.txt
 
-------------------------------------------------------------------------
+      - name: Show drift report
+        run: cat ai-report.txt
 
-⭐ If you find this project useful, consider starring the repository.
+      - name: Send Slack drift report only if drift found
+        shell: bash
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          code=$(cat drift_exit_code.txt)
+
+          if [ "$code" = "2" ]; then
+            $PYTHON_BIN ai/slack_send.py
+          else
+            echo "No drift. Slack notification skipped."
+          fi
+````
+
+
+
+
+````bash
+vi .gitignore
+````
+
+
+
+````gitignore
+.terraform/
+*.tfstate
+*.tfstate.*
+tfplan
+tfplan.txt
+ai-report.txt
+tflint.txt
+checkov.txt
+infracost.txt
+*_exit_code.txt
+.env
+````
+
+
+
+
+
+````bash
+vi .github/workflows/terraform-destroy.yml
+````
+
+
+
+````yaml
+name: Terraform Destroy
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Environment to destroy"
+        required: true
+        default: "prod"
+        type: choice
+        options:
+          - dev
+          - prod
+
+permissions:
+  contents: read
+
+jobs:
+  terraform-destroy:
+    runs-on: [self-hosted, linux, x64]
+
+    environment:
+      name: ${{ github.event.inputs.environment == 'prod' && 'production' || 'development' }}
+
+    env:
+      TF_ENV: ${{ github.event.inputs.environment }}
+      TFVARS_FILE: envs/${{ github.event.inputs.environment }}.tfvars
+      BACKEND_CONFIG: backend-${{ github.event.inputs.environment }}.hcl
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Check tools
+        run: |
+          terraform version
+          aws --version
+          aws sts get-caller-identity
+
+      - name: Terraform init
+        run: terraform init -backend-config=$BACKEND_CONFIG
+
+      - name: Terraform validate
+        run: terraform validate
+
+      - name: Terraform destroy plan
+        run: terraform plan -destroy -var-file=$TFVARS_FILE -out=destroy.tfplan
+
+      - name: Show destroy plan
+        run: terraform show -no-color destroy.tfplan
+
+      - name: Send Slack destroy warning
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          curl -X POST -H 'Content-type: application/json' \
+          --data "{\"text\":\"⚠️ Terraform destroy started for environment: $TF_ENV by $GITHUB_ACTOR\"}" \
+          $SLACK_WEBHOOK_URL
+
+      - name: Terraform destroy
+        run: terraform apply -auto-approve destroy.tfplan
+````
+
+
+
+
+
+### Step 32: Commit and push
+
+
+````bash
+git status
+
+git add .
+
+git commit -m "Add production Terraform AIOps pipeline"
+
+git push origin production-enhancements
+````
+
+
+Create a pull request from: production-enhancements → main
+Your PR workflow should run automatically. --> Cancel workflow as it iwll take time
+
+
+Now go to VPC --> security group --> Add a new tag direcly in the AWS console to check the drift
+
+And run the Terraform Drift Detection Workflow manually --> it will send SLACK ALERT on DRIFT
+
+
+
+Now Run the Destroy Workflow
+
+
+
+
+
+
+---
+
+
+
+## Additional testing — source marks this section SKIP
+
+SKIP
+
+
+---
+
+
+
+
+### Step 33: Testing order
+
+Use this exact order.
+
+
+### Step 34: Test 1: Local runner test
+
+
+### Step 35: Run on EC2 runner:
+
+
+
+````bash
+terraform init -backend-config=backend-dev.hcl
+terraform fmt -recursive
+terraform validate
+terraform plan -var-file=envs/prod.tfvars -out=tfplan
+terraform show -no-color tfplan > tfplan.txt
+python3 ai/ai_review.py > ai-report.txt
+cat ai-report.txt
+````
+
+
+
+### Step 36: Test 2: Slack test-
+
+
+
+````bash
+export SLACK_WEBHOOK_URL="YOUR_SLACK_WEBHOOK_URL"
+python3 ai/slack_send.py
+````
+
+
+
+### Step 37: Test 3: PR workflow test
+
+Make a small change:
+
+
+````bash
+echo "# test" >> README.md
+git add .
+git commit -m "test pr workflow"
+git push
+````
+
+
+
+### Step 38: Open PR and verify:
+
+GitHub Actions runs
+Slack receives AI report
+PR gets AI comment
+Test 4: Production apply test
+
+
+### Step 39: After PR merge:
+
+
+GitHub Actions
+Terraform Production Apply
+Run workflow
+Approve environment
+Check apply output
+
+
+SKIP
+
+---
+
+
+
+## Required final drift test
+
+DO THIS BELOW
+
+
+
+
+### Step 40: Test 5: Drift detection test
+
+
+Manually change a tag or security group in AWS Console, then run:
+
+---
+
+
+GitHub Actions
+Terraform Drift Detection
+Run workflow
+
+You should get a Slack alert if Terraform detects drift.
+
+Important classroom explanation
+
+Tell :
+
+Terraform is the source of truth.
+GitHub Actions is the automation engine.
+TFLint checks Terraform code quality.
+Checkov checks security and compliance.
+Infracost checks cost impact.
+Ollama AI explains the risk in human language.
+Slack notifies the DevOps team.
+GitHub environment approval protects production.
+Drift detection finds manual changes done outside Terraform.
+Production rule
+
+
+
+AI should explain risk.
+Security tools should enforce risk.
+Humans should approve production.
+Terraform should apply only after approval.
+
+
+
+
+## Verification notes (added during conversion)
+
+- Rotate the exposed Slack webhook, GitHub PAT and runner registration token; use fresh credentials.
+- Runner download uses version 2.336.0 but checksum and extraction use 2.334.0. Use matching commands from your repository runner setup page.
+- S3 `use_lockfile` requires Terraform 1.10 or later. The source minimum version is 1.5.
+- The optional local test mixes dev backend and prod tfvars; verify the intended environment before running.
+- The original IAM admin role and open SSH CIDR are demo settings, not production recommendations. Do not run untrusted pull requests on a privileged self-hosted runner.
+- The source mentions `infracost.yml` but does not supply its contents.
+- The commands and workflows have not been executed or validated against AWS.
