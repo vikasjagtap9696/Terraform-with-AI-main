@@ -672,7 +672,7 @@ On the same machine run below commands, Go to GitHub repo --> settings --> Actio
     8  sudo dnf makecache --refresh
     9  sudo dnf -y install lld
    10  sudo yum install libicu -y
-   11  ./config.sh --url https://github.com/ReyazShaik/terraformwithai --token YOUR_RUNNER_TOKEN
+   11  ./config.sh --url https://github.com/vikasjagtap9696/terraformwithai --token YOUR_RUNNER_TOKEN
    12. ./run.sh
 ````
 
@@ -715,12 +715,12 @@ Go to before tab where we are working on terraform
 ````bash
 git init
 
-git remote add origin https://github.com/ReyazShaik/tera-with-AI-730.git
+git remote add origin https://github.com/vikasjagtap9696/tera-with-AI-730.git
 
 git add .
 
-git config --global user.email "reyaz@gmail.com"
-git config --global user.name "reyaz"
+git config --global user.email "YOUR_GITHUB_EMAIL"
+git config --global user.name "Vikas Jagtap"
 
 
 git commit -m "TF with AI review" .
@@ -814,7 +814,7 @@ All .tf files in one folder are combined into one Terraform configuration.
 
 ### Step 15: Now create the backend bucket with versioning
 
-reyaz-terraform-state-prod-0670 / private bucket with version enabled
+vikasjagtap9696-terraform-state-prod-0670 / private bucket with version enabled
 
 
 
@@ -860,7 +860,7 @@ vi backend-dev.hcl
 
 
 ````hcl
-bucket       = "reyaz-terraform-state-prod-0670"
+bucket       = "vikasjagtap9696-terraform-state-prod-0670"
 key          = "terraform-aiops/dev/terraform.tfstate"
 region       = "ap-south-1"
 encrypt      = true
@@ -884,7 +884,7 @@ vi backend-prod.hcl
 
 
 ````hcl
-bucket       = "reyaz-terraform-state-prod-0670"
+bucket       = "vikasjagtap9696-terraform-state-prod-0670"
 key          = "terraform-aiops/prod/terraform.tfstate"
 region       = "ap-south-1"
 encrypt      = true
